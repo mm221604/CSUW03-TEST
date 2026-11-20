@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ICP-MS 檢量線計算機 - 我的實驗室工具箱</title>
+  <link rel="stylesheet" href="../../assets/css/global.css">
+  <link rel="stylesheet" href="../../assets/css/layout.css">
+  <!-- Chart.js 支援圖表繪製 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- SheetJS 支援 Excel 讀取與下載 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+    .input-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+    .input-row input {
+      flex: 1;
+    }
+    .btn-icon {
+      padding: 0.35rem 0.6rem;
+      font-size: 0.85rem;
+      border-radius: var(--radius-sm);
+    }
+    .chart-container {
+      position: relative;
+      width: 100%;
+      height: 320px;
+      margin-top: 1rem;
+    }
+    .settings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      align-items: center;
+      background: var(--bg-main);
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: 1rem;
+      border: 1px solid var(--border-color);
+    }
+    .setting-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部導覽列 -->
+  <header class="navbar">
+    <a href="../../index.html" class="navbar-brand">
+      <span class="icon">🧪</span>
+      <span>實驗室工具箱</span>
+    </a>
+    <a href="../../index.html" class="btn btn-secondary btn-sm">← 返回工具箱首頁</a>
+  </header>
+
+  <main class="app-container">
+    <!-- 1. 工具標題與說明 -->
+    <div class="tool-header-bar">
+      <div class="tool-title-group">
+        <h1>📊 ICP-MS 檢量線計算機</h1>
+        <p>適用於 ICP-MS、AAS 或分光光度計的標準檢量線線性擬合 ($y = ax + b$)，自動計算 $R^2$ 並換算樣品濃度。</p>
+      </div>
+      <!-- 2. 快速操作列 -->
+      <div style="display: flex; gap: 0.5rem;">
+        <button id="btnLoadSample" class="btn btn-outline">
+          💡 載入範例資料
+        </button>
+        <button id="btnClearAll" class="btn btn-danger">
+          🗑️ 清除全部
+        </button>
+      </div>
+    </div>
+
+    <!-- 4. 數值與格式設定列 -->
+    <div class="settings-bar">
+      <div class="setting-item">
+        <label for="decimalSelect"><strong>小數點位數：</strong></label>
+        <select id="decimalSelect" class="form-control" style="width: auto; padding: 0.25rem 0.5rem;">
+          <option value="2">2 位</option>
+          <option value="3">3 位</option>
+          <option value="4" selected>4 位 (建議)</option>
+          <option value="5">5 位</option>
+          <option value="6">6 位</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <input type="checkbox" id="sciNotationCheck" style="width: 16px; height: 16px; cursor: pointer;">
+        <label for="sciNotationCheck" style="cursor: pointer;"><strong>切換科學記號</strong> (例如：1.25e-3)</label>
+      </div>
+
+      <div class="setting-item">
+        <label for="blankSubCheck">
+          <input type="checkbox" id="blankSubCheck" style="width: 16px; height: 16px; cursor: pointer;">
+          扣除空白訊號 (Blank Subtraction)
+        </label>
+      </div>
+    </div>
+
+    <!-- 主工作區：左側輸入、右側結果與圖表 -->
+    <div class="tool-workspace">
+      
+      <!-- === 左側：資料輸入區 === -->
+      <div>
+        <!-- 檔案上傳與貼上 -->
+        <div class="card">
+          <div class="card-header">
+            <h3>📂 批次匯入數據 (Excel / CSV)</h3>
+            <span class="badge">快速上傳</span>
+          </div>
+          <div id="dropZone" class="dropzone">
+            <p style="font-size: 0.95rem; font-weight: 500; margin-bottom: 0.35rem;">
+              拖曳 Excel 或 CSV 檔案至此，或點擊選取檔案
+            </p>
+            <p style="font-size: 0.8rem; color: var(--text-secondary);">
+              支援格式：兩欄（濃度, 訊號）或直接貼上剪貼簿數據
+            </p>
+            <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt" style="display: none;">
+          </div>
+        </div>
+
+        <!-- 標準品 (Standard) 輸入表格 -->
+        <div class="card">
+          <div class="card-header">
+            <h3>1. 標準品檢量點 (Standards)</h3>
+            <button id="btnAddStd" class="btn btn-secondary btn-sm">+ 新增檢量點</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table" id="stdTable">
+              <thead>
+                <tr>
+                  <th style="width: 25%;">名稱 (標註)</th>
+                  <th style="width: 35%;">標準濃度 (ppb / ppm)</th>
+                  <th style="width: 30%;">測得訊號 (CPS / Abs)</th>
+                  <th style="width: 10%;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="stdTableBody">
+                <!-- 動態增減 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 未知樣品 (Unknown Samples) 輸入表格 -->
+        <div class="card">
+          <div class="card-header">
+            <h3>2. 待測樣品訊號 (Unknown Samples)</h3>
+            <button id="btnAddSample" class="btn btn-secondary btn-sm">+ 新增樣品</button>
+          </div>
+          <div class="table-responsive">
+            <table class="table" id="sampleTable">
+              <thead>
+                <tr>
+                  <th style="width: 30%;">樣品編號</th>
+                  <th style="width: 40%;">樣品訊號 (CPS / Abs)</th>
+                  <th style="width: 20%;">稀釋倍數 (DF)</th>
+                  <th style="width: 10%;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="sampleTableBody">
+                <!-- 動態增減 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- === 右側：運算結果與圖表區 === -->
+      <div>
+        <!-- 核心回歸數據卡片 -->
+        <div class="card">
+          <div class="card-header">
+            <h3>📈 檢量線擬合結果</h3>
+            <button id="btnCalculate" class="btn btn-primary btn-sm">⚡ 立即計算</button>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <div class="stat-label">回歸斜率 (Slope, a)</div>
+              <div class="stat-value mono" id="statSlope">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">截距 (Intercept, b)</div>
+              <div class="stat-value mono" id="statIntercept">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">決定係數 (R²)</div>
+              <div class="stat-value mono" id="statR2">-</div>
+            </div>
+            <div class="stat-box">
+              <div class="stat-label">檢量線性評價</div>
+              <div class="stat-value" id="statQuality" style="font-size: 1rem;">-</div>
+            </div>
+          </div>
+
+          <div style="background: #f1f5f9; padding: 0.65rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.88rem; margin-bottom: 0.75rem;">
+            <strong>回歸方程式：</strong>
+            <span id="statEquation" class="mono" style="font-weight: 600; color: var(--primary);">y = a · x + b</span>
+          </div>
+
+          <!-- 檢量線互動圖表 -->
+          <div class="chart-container">
+            <canvas id="calibrationChart"></canvas>
+          </div>
+
+          <div style="display: flex; justify-content: flex-end; margin-top: 0.75rem;">
+            <button id="btnDownloadChart" class="btn btn-secondary btn-sm">📷 下載檢量線圖表 (PNG)</button>
+          </div>
+        </div>
+
+        <!-- 樣品濃度換算結果 -->
+        <div class="card">
+          <div class="card-header">
+            <h3>📋 樣品分析濃度明細</h3>
+            <div style="display: flex; gap: 0.5rem;">
+              <button id="btnCopyResults" class="btn btn-secondary btn-sm">📋 一鍵複製文字</button>
+              <button id="btnExportExcel" class="btn btn-primary btn-sm">📥 匯出 Excel 報表</button>
+            </div>
+          </div>
+
+          <div class="table-responsive">
+            <table class="table" id="resultTable">
+              <thead>
+                <tr>
+                  <th>樣品編號</th>
+                  <th>測得訊號</th>
+                  <th>稀釋倍數</th>
+                  <th>實測濃度</th>
+                  <th>回推原液濃度</th>
+                </tr>
+              </thead>
+              <tbody id="resultTableBody">
+                <tr>
+                  <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+                    請在左側輸入標準品與樣品數據，點擊「立即計算」
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <footer class="footer">
+    <p>實驗室工具箱 · ICP-MS 檢量線計算機 · 運算全於本機端執行，不儲存任何實驗數據</p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

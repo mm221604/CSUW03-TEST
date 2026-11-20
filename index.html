@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>我的實驗室工具箱 (Lab Toolbox)</title>
+  <link rel="stylesheet" href="./assets/css/global.css">
+  <link rel="stylesheet" href="./assets/css/layout.css">
+  <style>
+    .hero-stats {
+      display: flex;
+      justify-content: center;
+      gap: 2rem;
+      margin-top: 1.25rem;
+    }
+    .hero-stat-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+    .hero-stat-item span.dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--success);
+      display: inline-block;
+    }
+    .upcoming-tag {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部導覽列 -->
+  <header class="navbar">
+    <a href="./index.html" class="navbar-brand">
+      <span class="icon">🧪</span>
+      <span>實驗室工具箱</span>
+      <span class="navbar-tagline">| 開箱即用 · 數據安全 · 零設定</span>
+    </a>
+    <div style="font-size: 0.85rem; color: var(--text-secondary);">
+      <span>🔒 數據全於本機運算，不外傳</span>
+    </div>
+  </header>
+
+  <!-- 標頭 Hero -->
+  <section class="page-hero">
+    <h1>我的實驗室工具箱</h1>
+    <p>專為實驗室日常分析設計的實用工具櫃。支援手動計算、Excel 批次匯入、圖表繪製與報告匯出。</p>
+    <div class="hero-stats">
+      <div class="hero-stat-item"><span class="dot"></span> 純前端安全運算</div>
+      <div class="hero-stat-item"><span class="dot"></span> 支援 Excel / CSV</div>
+      <div class="hero-stat-item"><span class="dot"></span> 一鍵匯出圖表</div>
+    </div>
+  </section>
+
+  <!-- 主內容區 -->
+  <main class="app-container">
+    <!-- 搜尋與分類篩選工具列 -->
+    <div class="toolbar-container">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="searchInput" class="form-control" placeholder="搜尋工具名稱或功能（例：ICP-MS、稀釋、回歸）...">
+      </div>
+
+      <div class="category-tags" id="categoryTabs">
+        <!-- 分類按鈕將由 JavaScript 動態產生 -->
+      </div>
+    </div>
+
+    <!-- 工具卡片展示網格 -->
+    <div class="tools-grid" id="toolsGrid">
+      <!-- 卡片由 JavaScript 動態產生 -->
+    </div>
+
+    <div id="noResults" style="display: none; text-align: center; padding: 3rem 1rem; color: var(--text-secondary);">
+      <p style="font-size: 1.1rem; margin-bottom: 0.5rem;">找不到符合的工具 🧐</p>
+      <p style="font-size: 0.9rem;">試試更換搜尋字詞或切換其他分類標籤！</p>
+    </div>
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="footer">
+    <p>實驗室工具箱 (Lab Toolbox) · 每週持續擴充中 · 遵循 <a href="./SPEC.md" style="color: var(--primary);">SPEC.md</a> 開發規範</p>
+  </footer>
+
+  <!-- 邏輯腳本 (ES Modules) -->
+  <script type="module">
+    import { TOOL_CATEGORIES, TOOLS_REGISTRY } from './assets/js/registry.js';
+
+    let currentCategory = 'all';
+    let searchQuery = '';
+
+    const categoryTabsContainer = document.getElementById('categoryTabs');
+    const toolsGrid = document.getElementById('toolsGrid');
+    const searchInput = document.getElementById('searchInput');
+    const noResults = document.getElementById('noResults');
+
+    // 渲染分類按鈕
+    function renderCategories() {
+      categoryTabsContainer.innerHTML = TOOL_CATEGORIES.map(cat => `
+        <button class="category-btn ${cat.id === currentCategory ? 'active' : ''}" data-cat="${cat.id}">
+          ${cat.name}
+        </button>
+      `).join('');
+
+      categoryTabsContainer.querySelectorAll('.category-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentCategory = btn.dataset.cat;
+          renderCategories();
+          filterAndRenderTools();
+        });
+      });
+    }
+
+    // 渲染工具卡片
+    function filterAndRenderTools() {
+      const filtered = TOOLS_REGISTRY.filter(tool => {
+        const matchesCategory = currentCategory === 'all' || tool.category === currentCategory;
+        const matchesSearch = searchQuery === '' || 
+          tool.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          tool.description.toLowerCase().includes(searchQuery.toLowerCase());
+        return matchesCategory && matchesSearch;
+      });
+
+      if (filtered.length === 0) {
+        toolsGrid.innerHTML = '';
+        noResults.style.display = 'block';
+        return;
+      }
+
+      noResults.style.display = 'none';
+      toolsGrid.innerHTML = filtered.map(tool => {
+        const isReady = tool.status === 'ready';
+        const cardTag = isReady ? 'a' : 'div';
+        const hrefAttr = isReady ? `href="${tool.url}"` : '';
+        const upcomingClass = !isReady ? 'upcoming-tag' : '';
+
+        return `
+          <${cardTag} ${hrefAttr} class="tool-card ${upcomingClass}">
+            <div class="tool-card-header">
+              <span class="badge ${tool.category === 'instrument' ? 'badge-primary' : 'badge-success'}">
+                ${tool.categoryName}
+              </span>
+              <span class="badge ${isReady ? 'badge-primary' : 'badge-warning'}">
+                ${tool.badge || '可用'}
+              </span>
+            </div>
+            <div class="tool-card-title">
+              <span>${tool.title}</span>
+            </div>
+            <div class="tool-card-desc">
+              ${tool.description}
+            </div>
+            <div class="tool-card-footer">
+              <span>${isReady ? '👉 點擊開啟工具' : '🚧 開發排程中'}</span>
+              <span>更新：${tool.updatedAt}</span>
+            </div>
+          </${cardTag}>
+        `;
+      }).join('');
+    }
+
+    // 搜尋輸入監聽
+    searchInput.addEventListener('input', (e) => {
+      searchQuery = e.target.value.trim();
+      filterAndRenderTools();
+    });
+
+    // 初始化
+    renderCategories();
+    filterAndRenderTools();
+  </script>
+</body>
+</html>
