@@ -36,14 +36,14 @@ export const TOOLS_REGISTRY = [
     updatedAt: '2026-11-20'
   },
   {
-    id: 'batch-summary',
-    title: '多批次實驗數據彙整',
+    id: 'multi-batch-consolidator',
+    title: '多批次結果彙整',
     category: 'stats',
     categoryName: '數據統計',
-    description: '批次貼上多次重複量測數值，自動計算平均值 (Mean)、標準差 (SD)、%RSD 與離群值 (Q-test) 標記。',
-    url: '#',
-    badge: '即將推出',
-    status: 'upcoming',
-    updatedAt: '規劃中'
+    description: '跨週多批次數據自動合併、異構欄位自動對齊、農藥殘留法規容許量自動比對與超標清單產出。',
+    url: './tools/merge/index.html',
+    badge: '新功能',
+    status: 'ready',
+    updatedAt: '2026-11-20'
   }
 ];

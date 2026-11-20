@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>多批次結果彙整 - 我的實驗室工具箱</title>
+  <link rel="stylesheet" href="../../assets/css/global.css">
+  <link rel="stylesheet" href="../../assets/css/layout.css">
+  <!-- SheetJS 支援 Excel 多工作表匯出與讀取 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    /* 警示卡片與表格 */
+    .alert-card {
+      background-color: #fff;
+      border: 1px solid #fecaca;
+      border-left: 5px solid var(--danger);
+      border-radius: var(--radius-md);
+      padding: 1.25rem;
+      margin-bottom: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+    .alert-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.75rem;
+    }
+    .badge-danger-count {
+      background-color: var(--danger-bg);
+      color: var(--danger);
+      font-weight: 700;
+      padding: 0.25rem 0.6rem;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      border: 1px solid #fca5a5;
+    }
+    /* 分頁切換 (Tabs) */
+    .nav-tabs {
+      display: flex;
+      gap: 0.5rem;
+      border-bottom: 2px solid var(--border-color);
+      margin-bottom: 1rem;
+    }
+    .tab-btn {
+      padding: 0.6rem 1.25rem;
+      border: none;
+      background: transparent;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.2s ease;
+    }
+    .tab-btn:hover {
+      color: var(--primary);
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+    }
+    /* 表格與儲存格樣式 */
+    .table-container {
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+      margin-bottom: 1.5rem;
+    }
+    .cell-exceeded {
+      background-color: #fee2e2 !important;
+      color: #b91c1c !important;
+      font-weight: 700;
+    }
+    .cell-loq {
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    /* 批次標籤 */
+    .batch-badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 500;
+      background-color: #f1f5f9;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+    }
+    /* 彈跳視窗 Modal */
+    .modal-backdrop {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: rgba(0,0,0,0.4);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+    }
+    .modal-box {
+      background: #fff;
+      border-radius: var(--radius-md);
+      max-width: 550px;
+      width: 90%;
+      padding: 1.5rem;
+      box-shadow: var(--shadow-lg);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部導覽列 -->
+  <header class="navbar">
+    <a href="../../index.html" class="navbar-brand">
+      <span class="icon">🧪</span>
+      <span>實驗室工具箱</span>
+    </a>
+    <a href="../../index.html" class="btn btn-secondary btn-sm">← 返回工具箱首頁</a>
+  </header>
+
+  <main class="app-container">
+    <!-- 工具標題與快速操作列 -->
+    <div class="tool-header-bar">
+      <div class="tool-title-group">
+        <h1>📊 多批次結果彙整 (Multi-Batch Consolidator)</h1>
+        <p>跨週批次數據自動合併、異構欄位自動對齊、農藥殘留法規容許量自動比對，即時產出樣品矩陣總表與超標清單。</p>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button id="btnLoadSample" class="btn btn-outline">
+          💡 載入三週示範數據 (90筆)
+        </button>
+        <button id="btnOpenLimitsModal" class="btn btn-secondary">
+          ⚙️ 法規容許量設定
+        </button>
+        <button id="btnClearAll" class="btn btn-danger">
+          🗑️ 清除全部
+        </button>
+      </div>
+    </div>
+
+    <!-- 檔案拖曳與統計卡片 -->
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+      <div id="dropZone" class="dropzone" style="padding: 1.25rem;">
+        <p style="font-size: 0.95rem; font-weight: 500; margin-bottom: 0.25rem;">
+          📂 拖曳一或多個批次 CSV / Excel 檔案至此（支援多選）
+        </p>
+        <p style="font-size: 0.8rem; color: var(--text-secondary);">
+          自動容錯中文/英文欄位與全大寫農藥名稱，並從檔名擷取批次日期
+        </p>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt" multiple style="display: none;">
+      </div>
+
+      <div class="card" style="margin-bottom: 0; display: flex; flex-direction: column; justify-content: center;">
+        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.4rem;">批次彙整概況</div>
+        <div style="display: flex; justify-content: space-around; text-align: center;">
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">已匯入批次</div>
+            <div id="statBatchCount" style="font-size: 1.35rem; font-weight: 700;">0</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">總檢測數</div>
+            <div id="statTotalTests" style="font-size: 1.35rem; font-weight: 700;">0</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; color: var(--danger);">超標品項</div>
+            <div id="statExceedCount" style="font-size: 1.35rem; font-weight: 700; color: var(--danger);">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 已載入的批次清單徽章列 -->
+    <div id="loadedBatchesBar" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; align-items: center;">
+      <!-- JavaScript 動態填入 -->
+    </div>
+
+    <!-- 1. ⚠️ 超標品項專區 (置頂醒目) -->
+    <div class="alert-card" id="exceedanceSection">
+      <div class="alert-card-header">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <h2 style="font-size: 1.15rem; color: #991b1b; display: flex; align-items: center; gap: 0.4rem;">
+            <span>⚠️</span> <span>超過法定容許量清單 (Exceedance List)</span>
+          </h2>
+          <span class="badge-danger-count" id="badgeExceedCount">0 筆超標</span>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button id="btnCopyExceed" class="btn btn-secondary btn-sm">📋 複製超標清單</button>
+          <button id="btnExportExceedCsv" class="btn btn-danger btn-sm">📥 匯出超標 CSV</button>
+        </div>
+      </div>
+
+      <div class="table-container" style="margin-bottom: 0;">
+        <table class="table" id="exceedTable">
+          <thead>
+            <tr>
+              <th>批次日期</th>
+              <th>樣品編號</th>
+              <th>蔬菜基質</th>
+              <th>超標農藥名稱</th>
+              <th>實測濃度 (mg/kg)</th>
+              <th>法規容許量 (mg/kg)</th>
+              <th>超標倍數</th>
+              <th>判定</th>
+            </tr>
+          </thead>
+          <tbody id="exceedTableBody">
+            <tr>
+              <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 1.5rem;">
+                目前無超標資料，請載入批次數據
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 2. 📊 總表展示區（分頁切換 Tabs） -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 0.5rem;">
+      <div class="nav-tabs" style="margin-bottom: 0; border-bottom: none;">
+        <button class="tab-btn active" id="tabPivotBtn">📊 樣品矩陣總表 (Pivot View)</button>
+        <button class="tab-btn" id="tabFlatBtn">📋 全批次合併明細 (Flat List)</button>
+      </div>
+
+      <div style="display: flex; gap: 0.5rem;">
+        <button id="btnCopyCurrentTable" class="btn btn-secondary btn-sm">📋 複製目前表格</button>
+        <button id="btnExportFullExcel" class="btn btn-primary btn-sm">📥 匯出完整 Excel 報表 (3個工作表)</button>
+      </div>
+    </div>
+
+    <!-- 分頁一：樣品矩陣總表 -->
+    <div id="pivotViewContainer" class="table-container">
+      <table class="table" id="pivotTable">
+        <thead>
+          <tr id="pivotHeadRow">
+            <th>批次日期</th>
+            <th>樣品編號</th>
+            <th>蔬菜基質</th>
+            <th>Carbofuran (加保扶)<br><small style="color:var(--text-muted);">容許: 0.02</small></th>
+            <th>Imidacloprid (益達胺)<br><small style="color:var(--text-muted);">容許: 0.5</small></th>
+            <th>Acetamiprid (亞滅培)<br><small style="color:var(--text-muted);">容許: 0.2</small></th>
+            <th>Chlorpyrifos (陶斯松)<br><small style="color:var(--text-muted);">容許: 0.05</small></th>
+            <th>Fipronil (芬普尼)<br><small style="color:var(--text-muted);">容許: 0.005</small></th>
+            <th>綜合判定</th>
+          </tr>
+        </thead>
+        <tbody id="pivotTableBody">
+          <tr>
+            <td colspan="9" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+              請上傳批次檔案或點擊「載入三週示範數據」
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 分頁二：全批次合併明細 -->
+    <div id="flatViewContainer" class="table-container" style="display: none;">
+      <table class="table" id="flatTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>批次日期</th>
+            <th>樣品編號</th>
+            <th>蔬菜基質</th>
+            <th>化合物名稱</th>
+            <th>Peak Area</th>
+            <th>ISTD Area</th>
+            <th>實測濃度 (mg/kg)</th>
+            <th>容許量 (mg/kg)</th>
+            <th>檢驗判定</th>
+          </tr>
+        </thead>
+        <tbody id="flatTableBody">
+          <tr>
+            <td colspan="10" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+              尚無明細數據
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </main>
+
+  <!-- 法規標準設定 Modal -->
+  <div class="modal-backdrop" id="limitsModal">
+    <div class="modal-box">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+        <h3 style="margin: 0;">⚙️ 農藥法規容許量標準設定</h3>
+        <button id="btnCloseModal" class="btn btn-secondary btn-sm">✕</button>
+      </div>
+      <p style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+        目前套用的比對標準（支援自訂編輯或上傳 <code>pesticide_limits.csv</code> 覆蓋）：
+      </p>
+      <table class="table" style="font-size: 0.85rem; margin-bottom: 1rem;">
+        <thead>
+          <tr>
+            <th>農藥名稱</th>
+            <th>容許量 (mg/kg)</th>
+            <th>定量極限 LOQ (mg/kg)</th>
+          </tr>
+        </thead>
+        <tbody id="limitsTableBody">
+          <!-- JavaScript 動態產生 -->
+        </tbody>
+      </table>
+      <div style="display: flex; justify-content: space-between;">
+        <button id="btnUploadLimits" class="btn btn-secondary btn-sm">📂 上傳新的標準檔 (.csv)</button>
+        <button id="btnSaveLimits" class="btn btn-primary btn-sm">確認套用</button>
+      </div>
+      <input type="file" id="limitsFileInput" accept=".csv,.xlsx" style="display: none;">
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>實驗室工具箱 · 多批次結果彙整 (Multi-Batch Consolidator) · 本地安全運算</p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
