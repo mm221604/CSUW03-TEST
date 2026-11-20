@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>稀釋與單位換算 - 我的實驗室工具箱</title>
+  <link rel="stylesheet" href="../../assets/css/global.css">
+  <link rel="stylesheet" href="../../assets/css/layout.css">
+  <!-- SheetJS 支援 Excel 讀取與下載 -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    .settings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.25rem;
+      align-items: center;
+      background: var(--bg-main);
+      padding: 0.75rem 1rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--border-color);
+    }
+    .setting-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+    }
+    /* 表格細部調整 */
+    .table-container {
+      background: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      overflow-x: auto;
+      margin-bottom: 1.25rem;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      min-width: 1050px;
+    }
+    .data-table th {
+      background-color: #f8fafc;
+      padding: 0.65rem 0.6rem;
+      border-bottom: 2px solid var(--border-color);
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      text-align: left;
+    }
+    .data-table td {
+      padding: 0.45rem 0.5rem;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+    .data-table tr:hover {
+      background-color: #fcfdfe;
+    }
+    /* 換算結果欄位醒目樣式 */
+    .th-result {
+      background-color: #f0f7ff !important;
+      color: var(--primary) !important;
+      border-left: 2px solid #b8daff;
+    }
+    .td-result {
+      background-color: #fafcff;
+      border-left: 2px solid #e2e8f0;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    /* 異常警示列 */
+    tr.row-warning {
+      background-color: #fffbeb !important;
+    }
+    tr.row-warning .td-result {
+      background-color: #fff7ed !important;
+      color: #c2410c !important;
+    }
+    .status-tag {
+      display: inline-block;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .status-tag.ok {
+      background-color: var(--success-bg);
+      color: var(--success);
+    }
+    .status-tag.error {
+      background-color: var(--danger-bg);
+      color: var(--danger);
+    }
+    .btn-row-del {
+      padding: 0.2rem 0.45rem;
+      font-size: 0.75rem;
+      border-radius: 4px;
+    }
+    .table-input {
+      width: 100%;
+      padding: 0.35rem 0.45rem;
+      font-size: 0.85rem;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      font-family: inherit;
+      background: #fff;
+    }
+    .table-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.15);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部導覽列 -->
+  <header class="navbar">
+    <a href="../../index.html" class="navbar-brand">
+      <span class="icon">🧪</span>
+      <span>實驗室工具箱</span>
+    </a>
+    <a href="../../index.html" class="btn btn-secondary btn-sm">← 返回工具箱首頁</a>
+  </header>
+
+  <main class="app-container">
+    <!-- 工具標題與快速操作列 -->
+    <div class="tool-header-bar">
+      <div class="tool-title-group">
+        <h1>🔄 稀釋與單位換算 (Unit & Dilution Converter)</h1>
+        <p>上傳多基質（水樣、土壤、食品）批次上機數據，自動標準化單位並依基質換算法定報告濃度（水樣報 µg/L，土壤/食品報 mg/kg）。</p>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button id="btnLoadSample" class="btn btn-outline">
+          💡 載入範例資料 (16筆)
+        </button>
+        <button id="btnAddRow" class="btn btn-secondary">
+          + 新增一列
+        </button>
+        <button id="btnClearAll" class="btn btn-danger">
+          🗑️ 清除全部
+        </button>
+      </div>
+    </div>
+
+    <!-- 檔案上傳與設定 -->
+    <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 1rem; margin-bottom: 1.25rem;">
+      <!-- 上傳區 -->
+      <div id="dropZone" class="dropzone" style="padding: 1.25rem;">
+        <p style="font-size: 0.95rem; font-weight: 500; margin-bottom: 0.25rem;">
+          📂 拖曳 CSV 或 Excel 檔案至此，或點擊選取檔案
+        </p>
+        <p style="font-size: 0.8rem; color: var(--text-secondary);">
+          支援範例檔案：<code>sample_results (2).csv</code>，上傳後即時自動換算
+        </p>
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.txt" style="display: none;">
+      </div>
+
+      <!-- 統計摘要卡片 -->
+      <div class="card" style="margin-bottom: 0; display: flex; flex-direction: column; justify-content: center;">
+        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.5rem;">換算概況統計</div>
+        <div style="display: flex; justify-content: space-around; text-align: center;">
+          <div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">總樣品數</div>
+            <div id="statTotal" style="font-size: 1.35rem; font-weight: 700;">0</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; color: var(--success);">正常換算</div>
+            <div id="statSuccess" style="font-size: 1.35rem; font-weight: 700; color: var(--success);">0</div>
+          </div>
+          <div>
+            <div style="font-size: 0.75rem; color: var(--danger);">異常標記</div>
+            <div id="statWarning" style="font-size: 1.35rem; font-weight: 700; color: var(--danger);">0</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 格式設定與匯出工具列 -->
+    <div class="settings-bar">
+      <div class="setting-item">
+        <label for="decimalSelect"><strong>小數點位數：</strong></label>
+        <select id="decimalSelect" class="form-control" style="width: auto; padding: 0.25rem 0.5rem;">
+          <option value="2">2 位</option>
+          <option value="3">3 位</option>
+          <option value="4" selected>4 位 (建議)</option>
+          <option value="5">5 位</option>
+          <option value="6">6 位</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <input type="checkbox" id="sciNotationCheck" style="width: 16px; height: 16px; cursor: pointer;">
+        <label for="sciNotationCheck" style="cursor: pointer;"><strong>切換科學記號</strong> (例如：1.25e-3)</label>
+      </div>
+
+      <div style="flex: 1;"></div>
+
+      <div style="display: flex; gap: 0.5rem;">
+        <button id="btnCopyResults" class="btn btn-secondary btn-sm">📋 一鍵複製結果文字</button>
+        <button id="btnExportCsv" class="btn btn-secondary btn-sm">📥 匯出 CSV</button>
+        <button id="btnExportExcel" class="btn btn-primary btn-sm">📥 匯出 Excel 報表</button>
+      </div>
+    </div>
+
+    <!-- 全寬對照互動表格 -->
+    <div class="table-container">
+      <table class="data-table" id="dataTable">
+        <thead>
+          <tr>
+            <th style="width: 40px; text-align: center;">#</th>
+            <th style="width: 110px;">樣品編號</th>
+            <th style="width: 90px;">樣品類型</th>
+            <th style="width: 70px;">元素</th>
+            <th style="width: 110px;">上機濃度</th>
+            <th style="width: 90px;">上機單位</th>
+            <th style="width: 80px;">稀釋倍數</th>
+            <th style="width: 110px;">定容體積 (mL)</th>
+            <th style="width: 110px;">樣品重 (g)</th>
+            <!-- 換算結果欄位 -->
+            <th class="th-result" style="width: 130px;">標準化上機 (µg/L)</th>
+            <th class="th-result" style="width: 140px;">最終報告濃度</th>
+            <th class="th-result" style="width: 90px;">報告單位</th>
+            <th style="width: 50px; text-align: center;">操作</th>
+          </tr>
+        </thead>
+        <tbody id="dataTableBody">
+          <!-- 由 JavaScript 動態填入 -->
+        </tbody>
+      </table>
+    </div>
+
+  </main>
+
+  <footer class="footer">
+    <p>實驗室工具箱 · 稀釋與單位換算 (Unit & Dilution Converter) · 純前端本地安全運算</p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

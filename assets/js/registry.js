@@ -25,15 +25,15 @@ export const TOOLS_REGISTRY = [
     updatedAt: '2026-11-20'
   },
   {
-    id: 'dilution-calculator',
-    title: '溶液稀釋與母液換算',
+    id: 'unit-dilution-converter',
+    title: '稀釋與單位換算',
     category: 'solution',
     categoryName: '溶液配製',
-    description: '快速計算 C1V1 = C2V2、多階序列稀釋 (Serial Dilution) 與溶質稱重換算，防呆計算避免配錯。',
-    url: '#',
-    badge: '即將推出',
-    status: 'upcoming',
-    updatedAt: '規劃中'
+    description: '多基質（水樣、土壤、食品）批次換算、上機單位自動標準化、前處理定容稱重校正與報告匯出。',
+    url: './tools/units/index.html',
+    badge: '新功能',
+    status: 'ready',
+    updatedAt: '2026-11-20'
   },
   {
     id: 'batch-summary',
