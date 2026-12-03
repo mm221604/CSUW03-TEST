@@ -56,5 +56,16 @@ export const TOOLS_REGISTRY = [
     badge: '新功能',
     status: 'ready',
     updatedAt: '2026-12-03'
+  },
+  {
+    id: 'qc-control-chart',
+    title: 'QC 管制圖',
+    category: 'stats',
+    categoryName: '數據統計',
+    description: '繪製 LCS / Spike 等品管數據管制圖，支援 Mean ± 2SD/3SD 與自訂界線、趨勢異常判讀、離群點試算與報表匯出。',
+    url: './tools/qc/index.html',
+    badge: '新功能',
+    status: 'ready',
+    updatedAt: '2026-12-03'
   }
 ];
