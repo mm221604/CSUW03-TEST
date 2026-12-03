@@ -1,0 +1,10 @@
+﻿Sample,TEQ 下限 ND=0 (pg WHO-TEQ/g),TEQ 上限 ND=DL (pg WHO-TEQ/g)
+S01,1.322,1.572
+S02,4.907,4.907
+S03,16.002,16.002
+S04,3.433,3.433
+S05,48.377,48.377
+
+13C 回收率超出 40–130% 的同源物,,
+Sample,Congener,Recovery (%)
+S04,"2,3,4,7,8-PeCDF",32.4

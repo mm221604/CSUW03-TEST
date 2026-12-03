@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>戴奧辛 TEQ 計算機 - 我的實驗室工具箱</title>
+  <link rel="stylesheet" href="../../assets/css/global.css">
+  <link rel="stylesheet" href="../../assets/css/layout.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    .settings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem 1.5rem;
+      align-items: center;
+      background: var(--bg-main);
+      padding: 0.85rem 1.15rem;
+      border-radius: var(--radius-sm);
+      margin-bottom: 1.25rem;
+      border: 1px solid var(--border-color);
+    }
+    .setting-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+    }
+    .input-tabs {
+      display: flex;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border-color);
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 0.45rem 0.9rem;
+      border: 1px solid var(--border-color);
+      background: var(--bg-main);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .tab-panel {
+      display: none;
+    }
+    .tab-panel.active {
+      display: block;
+    }
+    .dropzone {
+      border: 2px dashed var(--border-color);
+      border-radius: var(--radius-md);
+      padding: 1.75rem 1rem;
+      text-align: center;
+      background: var(--bg-main);
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: rgba(37, 99, 235, 0.04);
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+    .stat-card {
+      background: var(--bg-main);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 0.9rem 1rem;
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.25rem;
+    }
+    .stat-value {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    .qc-badge {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .qc-ok {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+    .qc-warn {
+      background: #ffebee;
+      color: #c62828;
+    }
+    .qc-nd {
+      background: #fff3e0;
+      color: #ef6c00;
+    }
+    .row-qc-warn {
+      background-color: #fff5f5 !important;
+    }
+    .row-qc-warn td.qc-cell {
+      color: #c62828;
+      font-weight: 700;
+    }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 1.25rem;
+      margin-top: 1.25rem;
+    }
+    .chart-box {
+      position: relative;
+      width: 100%;
+      height: 320px;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      max-height: 460px;
+    }
+    .manual-table input {
+      width: 100%;
+      min-width: 85px;
+      padding: 0.28rem 0.45rem;
+      font-size: 0.85rem;
+    }
+    .section-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      margin-bottom: 0.85rem;
+    }
+    .num-cell {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部導覽列 -->
+  <header class="navbar">
+    <a href="../../index.html" class="navbar-brand">
+      <span class="icon">🧪</span>
+      <span>實驗室工具箱</span>
+    </a>
+    <a href="../../index.html" class="btn btn-secondary btn-sm">← 返回工具箱首頁</a>
+  </header>
+
+  <main class="app-container">
+    <!-- 1. 頂部導覽與操作列 -->
+    <div class="tool-header-bar">
+      <div class="tool-title-group">
+        <h1>🧬 戴奧辛 TEQ 計算機</h1>
+        <p>支援 17 種 2,3,7,8-取代 PCDD/Fs 同源物 WHO-TEQ 計算、Lower / Middle / Upper Bound 對照與 13C 回收率品管警示。</p>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button id="btnLoadSample" class="btn btn-outline">💡 載入範例資料</button>
+        <button id="btnClearAll" class="btn btn-danger">🗑️ 清除全部</button>
+      </div>
+    </div>
+
+    <!-- 2. 設定控制列 -->
+    <div class="settings-bar">
+      <div class="setting-item">
+        <label for="tefSelect"><strong>TEF 標準：</strong></label>
+        <select id="tefSelect" class="form-control" style="width: auto; padding: 0.3rem 0.6rem;">
+          <option value="WHO2005" selected>WHO 2005 TEF (預設)</option>
+          <option value="WHO1998">WHO 1998 TEF</option>
+          <option value="ITEF">I-TEF (NATO 1988)</option>
+          <option value="CUSTOM" disabled>自訂 TEF 表</option>
+        </select>
+        <button id="btnUploadTef" class="btn btn-secondary btn-sm" title="匯入 Congener, TEF 格式的 CSV 或 Excel">匯入自訂 TEF</button>
+        <input type="file" id="tefFileInput" accept=".csv,.xlsx,.xls" style="display: none;">
+      </div>
+
+      <div class="setting-item">
+        <label for="ndModeSelect"><strong>ND 模式：</strong></label>
+        <select id="ndModeSelect" class="form-control" style="width: auto; padding: 0.3rem 0.6rem;">
+          <option value="lower">Lower Bound (ND = 0)</option>
+          <option value="middle" selected>Middle Bound (ND = 1/2 DL)</option>
+          <option value="upper">Upper Bound (ND = DL)</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label><strong>13C 回收率區間 (%)：</strong></label>
+        <input type="number" id="recMinInput" class="form-control" value="50" min="0" max="200" step="1" style="width: 68px; padding: 0.25rem 0.45rem;">
+        <span>~</span>
+        <input type="number" id="recMaxInput" class="form-control" value="130" min="0" max="300" step="1" style="width: 68px; padding: 0.25rem 0.45rem;">
+      </div>
+
+      <div class="setting-item">
+        <label for="decimalSelect"><strong>小數位數：</strong></label>
+        <select id="decimalSelect" class="form-control" style="width: auto; padding: 0.3rem 0.5rem;">
+          <option value="2">2 位</option>
+          <option value="3">3 位</option>
+          <option value="4" selected>4 位</option>
+          <option value="5">5 位</option>
+          <option value="6">6 位</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <input type="checkbox" id="sciNotationCheck" style="width: 16px; height: 16px; cursor: pointer;">
+        <label for="sciNotationCheck" style="cursor: pointer;"><strong>科學記號</strong></label>
+      </div>
+    </div>
+
+    <!-- 3. 資料輸入區 -->
+    <div class="card" style="margin-bottom: 1.25rem;">
+      <div class="section-header-row">
+        <h2 style="margin: 0; font-size: 1.1rem;">📥 資料輸入</h2>
+        <span id="dataStatusHint" style="font-size: 0.85rem; color: var(--text-secondary);">尚未載入樣品資料</span>
+      </div>
+
+      <div class="input-tabs">
+        <button class="tab-btn active" data-tab="upload">📄 批次上傳 CSV / Excel</button>
+        <button class="tab-btn" data-tab="paste">📋 剪貼簿貼上</button>
+        <button class="tab-btn" data-tab="manual">✍️ 單一樣品手動輸入</button>
+      </div>
+
+      <!-- Tab 1: 上傳檔案 -->
+      <div id="tab-upload" class="tab-panel active">
+        <div id="dropzone" class="dropzone">
+          <p style="margin: 0 0 0.4rem; font-weight: 600;">拖曳 `.csv` 或 `.xlsx` 檔案至此處，或點擊選擇檔案</p>
+          <p style="margin: 0; font-size: 0.83rem; color: var(--text-secondary);">
+            支援長表格格式：<code>Sample, Congener, Conc (pg/g), DL (pg/g), 13C Recovery (%)</code>
+          </p>
+          <input type="file" id="dataFileInput" accept=".csv,.xlsx,.xls,.txt" style="display: none;">
+        </div>
+      </div>
+
+      <!-- Tab 2: 剪貼簿貼上 -->
+      <div id="tab-paste" class="tab-panel">
+        <p style="margin: 0 0 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
+          直接從 Excel 複製包含標題列的資料（Tab 或逗號分隔）並貼於下方：
+        </p>
+        <textarea id="pasteTextarea" class="form-control" rows="6" placeholder="Sample&#9;Congener&#9;Conc (pg/g)&#9;DL (pg/g)&#9;13C Recovery (%)&#10;S01&#9;2,3,7,8-TeCDD&#9;ND&#9;0.16&#9;88.5"></textarea>
+        <div style="margin-top: 0.75rem; display: flex; justify-content: flex-end;">
+          <button id="btnParsePaste" class="btn btn-primary btn-sm">解析並計算</button>
+        </div>
+      </div>
+
+      <!-- Tab 3: 單一樣品手動輸入 -->
+      <div id="tab-manual" class="tab-panel">
+        <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; flex-wrap: wrap;">
+          <label for="manualSampleName"><strong>樣品編號：</strong></label>
+          <input type="text" id="manualSampleName" class="form-control" value="Manual-01" style="width: 180px;">
+          <button id="btnApplyManual" class="btn btn-primary btn-sm">套用並計算 TEQ</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table manual-table">
+            <thead>
+              <tr>
+                <th>同源物 (Congener)</th>
+                <th>TEF</th>
+                <th>實測濃度 (pg/g，可填 ND)</th>
+                <th>偵測極限 DL (pg/g)</th>
+                <th>13C 回收率 (%)</th>
+              </tr>
+            </thead>
+            <tbody id="manualTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 計算結果展示區 -->
+    <div id="resultsSection" style="display: none;">
+      <!-- 摘要統計卡片 -->
+      <div class="summary-grid">
+        <div class="stat-card">
+          <div class="stat-label">樣品總數</div>
+          <div class="stat-value" id="statSampleCount">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">目前模式平均 TEQ (pg WHO-TEQ/g)</div>
+          <div class="stat-value" id="statAvgTeq">-</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">ND 未檢出總項數</div>
+          <div class="stat-value" id="statNdCount">0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">13C 回收率異常項數</div>
+          <div class="stat-value" id="statQcWarnCount" style="color: #c62828;">0</div>
+        </div>
+      </div>
+
+      <!-- 樣品總表 -->
+      <div class="card" style="margin-bottom: 1.25rem;">
+        <div class="section-header-row">
+          <h2 style="margin: 0; font-size: 1.1rem;">📊 樣品 TEQ 總表 (pg WHO-TEQ/g)</h2>
+          <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+            <button id="btnCopySummary" class="btn btn-secondary btn-sm">📋 一鍵複製摘要</button>
+            <button id="btnExportExcel" class="btn btn-primary btn-sm">📥 匯出 Excel (.xlsx)</button>
+            <button id="btnExportCsv" class="btn btn-outline btn-sm">📥 匯出 CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>樣品編號</th>
+                <th class="num-cell">Lower Bound<br><small>(ND = 0)</small></th>
+                <th class="num-cell">Middle Bound<br><small>(ND = 1/2 DL)</small></th>
+                <th class="num-cell">Upper Bound<br><small>(ND = DL)</small></th>
+                <th class="num-cell">ND 項數</th>
+                <th>13C 回收率品管</th>
+                <th>明細</th>
+              </tr>
+            </thead>
+            <tbody id="summaryTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 同源物明細表 -->
+      <div class="card" style="margin-bottom: 1.25rem;">
+        <div class="section-header-row">
+          <h2 style="margin: 0; font-size: 1.1rem;">🔬 同源物計算明細</h2>
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <label for="detailSampleSelect"><strong>選擇樣品：</strong></label>
+            <select id="detailSampleSelect" class="form-control" style="width: auto; padding: 0.3rem 0.6rem;"></select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>同源物 (Congener)</th>
+                <th class="num-cell">實測濃度 (pg/g)</th>
+                <th class="num-cell">DL (pg/g)</th>
+                <th class="num-cell">採用濃度</th>
+                <th class="num-cell">TEF</th>
+                <th class="num-cell">TEQ (pg/g)</th>
+                <th class="num-cell">毒性貢獻 (%)</th>
+                <th class="num-cell">13C 回收率 (%)</th>
+                <th>品管狀態</th>
+              </tr>
+            </thead>
+            <tbody id="detailTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 5. 圖表視覺化區 -->
+      <div class="charts-grid">
+        <div class="card">
+          <div class="section-header-row">
+            <h3 style="margin: 0; font-size: 1rem;">📈 各樣品總 TEQ 比較</h3>
+            <button id="btnDownloadSampleChart" class="btn btn-outline btn-sm">下載圖表 (PNG)</button>
+          </div>
+          <div class="chart-box">
+            <canvas id="sampleTeqChart"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-header-row">
+            <h3 style="margin: 0; font-size: 1rem;">🥧 同源物 TEQ 貢獻分佈</h3>
+            <div style="display: flex; gap: 0.4rem; align-items: center;">
+              <select id="contribChartMode" class="form-control" style="width: auto; padding: 0.25rem 0.5rem; font-size: 0.82rem;">
+                <option value="single">單一樣品佔比</option>
+                <option value="stacked">多樣品堆疊比較</option>
+              </select>
+              <button id="btnDownloadContribChart" class="btn btn-outline btn-sm">下載圖表 (PNG)</button>
+            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="congenerContribChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

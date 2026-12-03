@@ -45,5 +45,16 @@ export const TOOLS_REGISTRY = [
     badge: '新功能',
     status: 'ready',
     updatedAt: '2026-11-20'
+  },
+  {
+    id: 'dioxin-teq-calculator',
+    title: '戴奧辛 TEQ 計算機',
+    category: 'instrument',
+    categoryName: '儀器分析',
+    description: '支援 17 種 PCDD/Fs 同源物 WHO-TEQ 批次計算、Lower/Middle/Upper Bound 對照、13C 回收率品管警示與貢獻分佈圖表。',
+    url: './tools/teq/index.html',
+    badge: '新功能',
+    status: 'ready',
+    updatedAt: '2026-12-03'
   }
 ];
