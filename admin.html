@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>帳號管理 - 實驗室工具箱</title>
+  <link rel="stylesheet" href="./assets/css/global.css">
+  <link rel="stylesheet" href="./assets/css/layout.css">
+  <style>
+    .status-pill {
+      display: inline-block;
+      padding: 0.15rem 0.55rem;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .st-active { background: #e8f5e9; color: #2e7d32; }
+    .st-pending { background: #fff3e0; color: #ef6c00; }
+    .st-disabled { background: #ffebee; color: #c62828; }
+    .action-btns { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header class="navbar">
+    <a href="./index.html" class="navbar-brand">
+      <span class="icon">🧪</span>
+      <span>實驗室工具箱</span>
+    </a>
+    <a href="./index.html" class="btn btn-secondary btn-sm">← 返回工具箱首頁</a>
+  </header>
+
+  <main class="app-container">
+    <div class="tool-header-bar">
+      <div class="tool-title-group">
+        <h1>⚙️ 使用者帳號管理</h1>
+        <p>核准新註冊成員、調整管理員權限或停用帳號。</p>
+      </div>
+      <button id="btnRefreshUsers" class="btn btn-outline btn-sm">🔄 重新整理</button>
+    </div>
+
+    <div class="stats-grid" style="margin-bottom: 1.25rem;">
+      <div class="stat-box">
+        <div class="stat-label">總帳號數</div>
+        <div class="stat-value" id="statTotalUsers">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">待核准</div>
+        <div class="stat-value" id="statPendingUsers" style="color: var(--warning);">0</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">已啟用</div>
+        <div class="stat-value" id="statActiveUsers" style="color: var(--success);">0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div style="overflow-x: auto;">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>帳號</th>
+              <th>顯示名稱</th>
+              <th>角色</th>
+              <th>狀態</th>
+              <th>建立時間</th>
+              <th>管理操作</th>
+            </tr>
+          </thead>
+          <tbody id="usersTableBody">
+            <tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">載入中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { authReady } from './assets/js/auth-guard.js';
+    import { LabUtils } from './assets/js/utils.js';
+
+    const tbody = document.getElementById('usersTableBody');
+    let currentUser = null;
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadUsers() {
+      const res = await fetch('/api/admin/users', { credentials: 'same-origin', cache: 'no-store' });
+      if (res.status === 403) {
+        LabUtils.showToast('權限不足，僅管理員可檢視', 'danger');
+        window.location.replace('/index.html');
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) {
+        LabUtils.showToast(data.error || '讀取帳號清單失敗', 'danger');
+        return;
+      }
+
+      const users = data.users || [];
+      document.getElementById('statTotalUsers').textContent = users.length;
+      document.getElementById('statPendingUsers').textContent = users.filter(u => u.status === 'pending').length;
+      document.getElementById('statActiveUsers').textContent = users.filter(u => u.status === 'active').length;
+
+      const statusLabels = {
+        active: '<span class="status-pill st-active">已啟用</span>',
+        pending: '<span class="status-pill st-pending">待核准</span>',
+        disabled: '<span class="status-pill st-disabled">已停用</span>'
+      };
+
+      tbody.innerHTML = users.map(u => {
+        const isSelf = currentUser && u.id === currentUser.id;
+        const roleLabel = u.role === 'admin' ? '<strong>管理員</strong>' : '一般成員';
+        const dateStr = u.createdAt ? new Date(u.createdAt).toLocaleString('zh-TW') : '-';
+
+        const actions = isSelf
+          ? '<span style="font-size: 0.82rem; color: var(--text-secondary);">（目前登入帳號）</span>'
+          : `
+            <div class="action-btns">
+              ${u.status !== 'active' ? `<button class="btn btn-primary btn-sm act-btn" data-id="${u.id}" data-status="active">核准啟用</button>` : ''}
+              ${u.status === 'active' ? `<button class="btn btn-secondary btn-sm act-btn" data-id="${u.id}" data-status="disabled">停用</button>` : ''}
+              ${u.role === 'member'
+                ? `<button class="btn btn-outline btn-sm act-btn" data-id="${u.id}" data-role="admin">設為管理員</button>`
+                : `<button class="btn btn-outline btn-sm act-btn" data-id="${u.id}" data-role="member">改為成員</button>`}
+              <button class="btn btn-danger btn-sm del-btn" data-id="${u.id}" data-name="${escapeHtml(u.username)}">刪除</button>
+            </div>
+          `;
+
+        return `
+          <tr>
+            <td><strong>${escapeHtml(u.username)}</strong></td>
+            <td>${escapeHtml(u.displayName)}</td>
+            <td>${roleLabel}</td>
+            <td>${statusLabels[u.status] || escapeHtml(u.status)}</td>
+            <td style="font-size: 0.84rem; color: var(--text-secondary);">${escapeHtml(dateStr)}</td>
+            <td>${actions}</td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.act-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const payload = { userId: Number(btn.dataset.id) };
+          if (btn.dataset.status) payload.status = btn.dataset.status;
+          if (btn.dataset.role) payload.role = btn.dataset.role;
+
+          const r = await fetch('/api/admin/users', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(payload)
+          });
+          const resData = await r.json();
+          if (!r.ok) {
+            LabUtils.showToast(resData.error || '更新失敗', 'danger');
+            return;
+          }
+          LabUtils.showToast(resData.message || '已更新', 'success');
+          loadUsers();
+        });
+      });
+
+      tbody.querySelectorAll('.del-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm(`確定要刪除帳號「${btn.dataset.name}」嗎？`)) return;
+          const r = await fetch('/api/admin/users', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ userId: Number(btn.dataset.id) })
+          });
+          const resData = await r.json();
+          if (!r.ok) {
+            LabUtils.showToast(resData.error || '刪除失敗', 'danger');
+            return;
+          }
+          LabUtils.showToast(resData.message || '已刪除', 'success');
+          loadUsers();
+        });
+      });
+    }
+
+    document.getElementById('btnRefreshUsers').addEventListener('click', loadUsers);
+
+    authReady.then(user => {
+      if (!user) return;
+      if (user.role !== 'admin') {
+        window.location.replace('/index.html');
+        return;
+      }
+      currentUser = user;
+      loadUsers();
+    });
+  </script>
+</body>
+</html>

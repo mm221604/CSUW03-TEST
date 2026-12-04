@@ -1,50 +1,54 @@
-const {
-  getSql,
-  ensureSchema,
-  verifyPassword,
-  createSession,
-  readJsonBody,
-  sendJson
-} = require('../_lib/auth');
+const { getSql, ensureSchema } = require('../_lib/db');
+const { verifyPassword, createSession, readJsonBody, sendJson } = require('../_lib/auth');
 
-module.exports = async (req, res) => {
+module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
-    return sendJson(res, 405, { error: '僅支援 POST 請求' });
+    return sendJson(res, 405, { error: '僅支援 POST 方法' });
   }
 
   try {
     const body = await readJsonBody(req);
-    const email = String(body.email || '').trim().toLowerCase();
+    const username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
 
-    if (!email || !password) {
-      return sendJson(res, 400, { error: '請輸入 Email 與密碼' });
+    if (!username || !password) {
+      return sendJson(res, 400, { error: '請輸入帳號與密碼' });
     }
 
+    await ensureSchema();
     const sql = getSql();
-    await ensureSchema(sql);
-
     const rows = await sql`
-      SELECT id, name, email, password_hash
+      SELECT id, username, display_name, password_hash, role, status
       FROM users
-      WHERE email = ${email}
+      WHERE username = ${username}
       LIMIT 1
     `;
 
     if (rows.length === 0 || !verifyPassword(password, rows[0].password_hash)) {
-      return sendJson(res, 401, { error: 'Email 或密碼錯誤' });
+      return sendJson(res, 401, { error: '帳號或密碼錯誤' });
     }
 
-    const user = {
-      id: rows[0].id,
-      name: rows[0].name,
-      email: rows[0].email
-    };
+    const user = rows[0];
+    if (user.status === 'pending') {
+      return sendJson(res, 403, { error: '您的帳號尚待管理員核准啟用' });
+    }
+    if (user.status !== 'active') {
+      return sendJson(res, 403, { error: '您的帳號已被停用，請洽管理員' });
+    }
 
-    await createSession(sql, req, res, user.id);
-    return sendJson(res, 200, { user });
+    const { cookie } = await createSession(user.id);
+    return sendJson(res, 200, {
+      message: '登入成功',
+      user: {
+        id: user.id,
+        username: user.username,
+        displayName: user.display_name,
+        role: user.role,
+        status: user.status
+      }
+    }, { 'Set-Cookie': cookie });
   } catch (err) {
     console.error('Login error:', err);
-    return sendJson(res, 500, { error: '登入失敗，請稍後再試' });
+    return sendJson(res, 500, { error: err.message || '登入過程發生錯誤' });
   }
 };

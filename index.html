@@ -42,9 +42,8 @@
       <span>實驗室工具箱</span>
       <span class="navbar-tagline">| 開箱即用 · 數據安全 · 零設定</span>
     </a>
-    <div style="display: flex; align-items: center; gap: 1rem;">
-      <span style="font-size: 0.85rem; color: var(--text-secondary);">🔒 數據全於本機運算，不外傳</span>
-      <div id="authNavContainer"></div>
+    <div style="font-size: 0.85rem; color: var(--text-secondary);">
+      <span>🔒 數據全於本機運算，不外傳</span>
     </div>
   </header>
 
@@ -91,10 +90,8 @@
 
   <!-- 邏輯腳本 (ES Modules) -->
   <script type="module">
+    import './assets/js/auth-guard.js';
     import { TOOL_CATEGORIES, TOOLS_REGISTRY } from './assets/js/registry.js';
-    import { initAuthNav } from './assets/js/auth-nav.js';
-
-    initAuthNav();
 
     let currentCategory = 'all';
     let searchQuery = '';

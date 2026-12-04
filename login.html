@@ -3,12 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>登入與註冊 - 我的實驗室工具箱</title>
+  <title>登入 - 實驗室工具箱 (Lab Toolbox)</title>
   <link rel="stylesheet" href="./assets/css/global.css">
   <link rel="stylesheet" href="./assets/css/layout.css">
   <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(25, 118, 210, 0.08), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(0, 137, 123, 0.08), transparent 45%),
+        var(--bg-main);
+    }
     .auth-wrapper {
-      min-height: calc(100vh - 140px);
+      flex: 1;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -20,14 +29,14 @@
       background: #fff;
       border: 1px solid var(--border-color);
       border-radius: var(--radius-md);
-      box-shadow: var(--shadow-md);
-      padding: 1.75rem;
+      box-shadow: var(--shadow-lg);
+      padding: 2rem;
     }
     .auth-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 0.5rem;
-      margin-bottom: 1.25rem;
+      margin-bottom: 1.5rem;
       background: var(--bg-main);
       padding: 0.3rem;
       border-radius: var(--radius-sm);
@@ -35,9 +44,10 @@
     .auth-tab {
       border: none;
       background: transparent;
-      padding: 0.55rem;
+      padding: 0.5rem;
       border-radius: var(--radius-sm);
       font-weight: 600;
+      font-size: 0.92rem;
       color: var(--text-secondary);
       cursor: pointer;
       transition: all 0.15s ease;
@@ -49,7 +59,7 @@
     }
     .auth-alert {
       display: none;
-      padding: 0.65rem 0.85rem;
+      padding: 0.7rem 0.9rem;
       border-radius: var(--radius-sm);
       font-size: 0.86rem;
       margin-bottom: 1rem;
@@ -58,36 +68,45 @@
       display: block;
       background: var(--danger-bg);
       color: var(--danger);
-      border: 1px solid #fca5a5;
+      border: 1px solid #fecaca;
     }
     .auth-alert.success {
       display: block;
       background: var(--success-bg);
       color: var(--success);
-      border: 1px solid #a5d6a7;
+      border: 1px solid #bbf7d0;
+    }
+    .auth-note {
+      margin-top: 1rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      background: #f8fafc;
+      padding: 0.65rem 0.8rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-color);
     }
   </style>
 </head>
 <body>
-
   <header class="navbar">
-    <a href="./index.html" class="navbar-brand">
+    <div class="navbar-brand">
       <span class="icon">🧪</span>
       <span>實驗室工具箱</span>
-    </a>
-    <a href="./index.html" class="btn btn-secondary btn-sm">← 返回首頁</a>
+      <span class="navbar-tagline">| 內部帳號驗證</span>
+    </div>
   </header>
 
   <main class="auth-wrapper">
     <div class="auth-card">
       <div style="text-align: center; margin-bottom: 1.25rem;">
-        <h1 style="font-size: 1.45rem; margin-bottom: 0.25rem;">帳號登入與註冊</h1>
-        <p style="font-size: 0.85rem; color: var(--text-secondary);">使用 Neon Postgres 雲端安全驗證</p>
+        <h1 style="font-size: 1.45rem; margin-bottom: 0.3rem;">歡迎使用實驗室工具箱</h1>
+        <p style="font-size: 0.86rem; color: var(--text-secondary);">請登入帳號以存取各項分析工具與計算機</p>
       </div>
 
       <div class="auth-tabs">
-        <button type="button" class="auth-tab active" data-mode="login">登入帳號</button>
-        <button type="button" class="auth-tab" data-mode="register">註冊新帳號</button>
+        <button id="tabLoginBtn" class="auth-tab active" type="button">登入</button>
+        <button id="tabRegisterBtn" class="auth-tab" type="button">註冊新帳號</button>
       </div>
 
       <div id="authAlert" class="auth-alert"></div>
@@ -95,117 +114,143 @@
       <!-- 登入表單 -->
       <form id="loginForm">
         <div class="form-group">
-          <label class="form-label" for="loginEmail">Email</label>
-          <input type="email" id="loginEmail" class="form-control" placeholder="name@lab.org" required>
+          <label class="form-label" for="loginUsername">帳號</label>
+          <input id="loginUsername" type="text" class="form-control" placeholder="請輸入帳號" autocomplete="username" required>
         </div>
         <div class="form-group">
           <label class="form-label" for="loginPassword">密碼</label>
-          <input type="password" id="loginPassword" class="form-control" placeholder="請輸入密碼" required>
+          <input id="loginPassword" type="password" class="form-control" placeholder="請輸入密碼" autocomplete="current-password" required>
         </div>
-        <button type="submit" id="btnLoginSubmit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
-          登入
-        </button>
+        <button id="btnLoginSubmit" type="submit" class="btn btn-primary" style="width: 100%; padding: 0.65rem;">登入系統</button>
       </form>
 
       <!-- 註冊表單 -->
       <form id="registerForm" style="display: none;">
         <div class="form-group">
-          <label class="form-label" for="regName">姓名 / 暱稱</label>
-          <input type="text" id="regName" class="form-control" placeholder="例如：王小明" minlength="2" required>
+          <label class="form-label" for="regUsername">帳號（3～32 碼英數字、底線、點或減號）</label>
+          <input id="regUsername" type="text" class="form-control" placeholder="例如：lab_user01" autocomplete="username" required>
         </div>
         <div class="form-group">
-          <label class="form-label" for="regEmail">Email</label>
-          <input type="email" id="regEmail" class="form-control" placeholder="name@lab.org" required>
+          <label class="form-label" for="regDisplayName">顯示名稱（姓名／稱呼）</label>
+          <input id="regDisplayName" type="text" class="form-control" placeholder="例如：王小明" required>
         </div>
         <div class="form-group">
-          <label class="form-label" for="regPassword">密碼（至少 6 碼）</label>
-          <input type="password" id="regPassword" class="form-control" placeholder="設定密碼" minlength="6" required>
+          <label class="form-label" for="regPassword">密碼（至少 8 碼）</label>
+          <input id="regPassword" type="password" class="form-control" placeholder="請設定密碼" autocomplete="new-password" minlength="8" required>
         </div>
-        <button type="submit" id="btnRegSubmit" class="btn btn-primary" style="width: 100%; margin-top: 0.5rem;">
-          建立帳號並登入
-        </button>
+        <button id="btnRegSubmit" type="submit" class="btn btn-primary" style="width: 100%; padding: 0.65rem;">送出註冊申請</button>
+        <div class="auth-note">
+          💡 <strong>註冊說明</strong>：首位註冊者將自動成為「系統管理員」並直接登入；後續註冊之一般成員帳號需由管理員核准啟用後才能登入。
+        </div>
       </form>
     </div>
   </main>
 
   <script type="module">
-    const tabs = document.querySelectorAll('.auth-tab');
+    const params = new URLSearchParams(window.location.search);
+    const nextUrl = params.get('next') && params.get('next').startsWith('/') ? params.get('next') : '/index.html';
+
+    // 若已登入直接導向首頁或目標頁
+    fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data && data.authenticated) {
+          window.location.replace(nextUrl);
+        }
+      })
+      .catch(() => {});
+
+    const tabLoginBtn = document.getElementById('tabLoginBtn');
+    const tabRegisterBtn = document.getElementById('tabRegisterBtn');
     const loginForm = document.getElementById('loginForm');
     const registerForm = document.getElementById('registerForm');
     const authAlert = document.getElementById('authAlert');
 
     function showAlert(msg, type = 'error') {
-      authAlert.textContent = msg;
       authAlert.className = `auth-alert ${type}`;
+      authAlert.textContent = msg;
     }
-
     function clearAlert() {
-      authAlert.textContent = '';
       authAlert.className = 'auth-alert';
+      authAlert.textContent = '';
     }
 
-    tabs.forEach(tab => {
-      tab.addEventListener('click', () => {
-        tabs.forEach(t => t.classList.remove('active'));
-        tab.classList.add('active');
-        clearAlert();
-        const isLogin = tab.dataset.mode === 'login';
-        loginForm.style.display = isLogin ? 'block' : 'none';
-        registerForm.style.display = isLogin ? 'none' : 'block';
-      });
+    tabLoginBtn.addEventListener('click', () => {
+      tabLoginBtn.classList.add('active');
+      tabRegisterBtn.classList.remove('active');
+      loginForm.style.display = 'block';
+      registerForm.style.display = 'none';
+      clearAlert();
     });
 
-    async function handleAuthSubmit(url, payload, btn, defaultText) {
+    tabRegisterBtn.addEventListener('click', () => {
+      tabRegisterBtn.classList.add('active');
+      tabLoginBtn.classList.remove('active');
+      registerForm.style.display = 'block';
+      loginForm.style.display = 'none';
       clearAlert();
+    });
+
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+      const btn = document.getElementById('btnLoginSubmit');
       btn.disabled = true;
-      btn.textContent = '處理中...';
       try {
-        const res = await fetch(url, {
+        const res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            username: document.getElementById('loginUsername').value,
+            password: document.getElementById('loginPassword').value
+          })
         });
         const data = await res.json();
         if (!res.ok) {
-          throw new Error(data.error || '操作失敗');
+          showAlert(data.error || '登入失敗');
+          return;
         }
-        showAlert(`歡迎，${data.user.name}！正在返回首頁...`, 'success');
-        setTimeout(() => {
-          window.location.href = './index.html';
-        }, 600);
-      } catch (err) {
-        showAlert(err.message, 'error');
+        window.location.replace(nextUrl);
+      } catch {
+        showAlert('無法連線至驗證伺服器');
       } finally {
         btn.disabled = false;
-        btn.textContent = defaultText;
       }
-    }
-
-    loginForm.addEventListener('submit', (e) => {
-      e.preventDefault();
-      handleAuthSubmit(
-        '/api/auth/login',
-        {
-          email: document.getElementById('loginEmail').value,
-          password: document.getElementById('loginPassword').value
-        },
-        document.getElementById('btnLoginSubmit'),
-        '登入'
-      );
     });
 
-    registerForm.addEventListener('submit', (e) => {
+    registerForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      handleAuthSubmit(
-        '/api/auth/register',
-        {
-          name: document.getElementById('regName').value,
-          email: document.getElementById('regEmail').value,
-          password: document.getElementById('regPassword').value
-        },
-        document.getElementById('btnRegSubmit'),
-        '建立帳號並登入'
-      );
+      clearAlert();
+      const btn = document.getElementById('btnRegSubmit');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/auth/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({
+            username: document.getElementById('regUsername').value,
+            displayName: document.getElementById('regDisplayName').value,
+            password: document.getElementById('regPassword').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAlert(data.error || '註冊失敗');
+          return;
+        }
+        if (data.autoLogin) {
+          window.location.replace(nextUrl);
+          return;
+        }
+        showAlert(data.message || '註冊成功，請等待管理員核准！', 'success');
+        registerForm.reset();
+      } catch {
+        showAlert('無法連線至驗證伺服器');
+      } finally {
+        btn.disabled = false;
+      }
     });
   </script>
 </body>
