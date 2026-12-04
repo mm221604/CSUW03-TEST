@@ -1,0 +1,11 @@
+{
+  "name": "lab-toolbox-csuw03",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2"
+  }
+}
