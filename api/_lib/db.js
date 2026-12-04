@@ -15,7 +15,7 @@ async function ensureSchema() {
     schemaReadyPromise = (async () => {
       const sql = getSql();
       await sql`
-        CREATE TABLE IF NOT EXISTS users (
+        CREATE TABLE IF NOT EXISTS lab_users (
           id SERIAL PRIMARY KEY,
           username VARCHAR(64) UNIQUE NOT NULL,
           display_name VARCHAR(100) NOT NULL,
@@ -26,9 +26,9 @@ async function ensureSchema() {
         )
       `;
       await sql`
-        CREATE TABLE IF NOT EXISTS sessions (
+        CREATE TABLE IF NOT EXISTS lab_sessions (
           token_hash VARCHAR(64) PRIMARY KEY,
-          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES lab_users(id) ON DELETE CASCADE,
           expires_at TIMESTAMPTZ NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )

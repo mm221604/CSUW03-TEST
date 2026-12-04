@@ -19,7 +19,7 @@ module.exports = async function handler(req, res) {
     const sql = getSql();
     const rows = await sql`
       SELECT id, username, display_name, password_hash, role, status
-      FROM users
+      FROM lab_users
       WHERE username = ${username}
       LIMIT 1
     `;

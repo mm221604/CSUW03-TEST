@@ -17,7 +17,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET') {
       const users = await sql`
         SELECT id, username, display_name, role, status, created_at
-        FROM users
+        FROM lab_users
         ORDER BY created_at ASC
       `;
       return sendJson(res, 200, {
@@ -55,7 +55,7 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 400, { error: '無效的角色設定' });
       }
 
-      const existing = await sql`SELECT id, role, status FROM users WHERE id = ${userId} LIMIT 1`;
+      const existing = await sql`SELECT id, role, status FROM lab_users WHERE id = ${userId} LIMIT 1`;
       if (existing.length === 0) {
         return sendJson(res, 404, { error: '找不到該使用者' });
       }
@@ -64,13 +64,13 @@ module.exports = async function handler(req, res) {
       const finalRole = nextRole || existing[0].role;
 
       await sql`
-        UPDATE users
+        UPDATE lab_users
         SET status = ${finalStatus}, role = ${finalRole}
         WHERE id = ${userId}
       `;
 
       if (finalStatus !== 'active') {
-        await sql`DELETE FROM sessions WHERE user_id = ${userId}`;
+        await sql`DELETE FROM lab_sessions WHERE user_id = ${userId}`;
       }
 
       return sendJson(res, 200, { message: '已更新帳號權限與狀態' });
@@ -86,7 +86,7 @@ module.exports = async function handler(req, res) {
         return sendJson(res, 400, { error: '不可刪除目前登入中的管理員帳號' });
       }
 
-      await sql`DELETE FROM users WHERE id = ${userId}`;
+      await sql`DELETE FROM lab_users WHERE id = ${userId}`;
       return sendJson(res, 200, { message: '已刪除該帳號' });
     }
 

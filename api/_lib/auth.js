@@ -57,7 +57,7 @@ async function createSession(userId) {
   const tokenHash = hashToken(token);
   const maxAgeSeconds = SESSION_DAYS * 24 * 60 * 60;
   await sql`
-    INSERT INTO sessions (token_hash, user_id, expires_at)
+    INSERT INTO lab_sessions (token_hash, user_id, expires_at)
     VALUES (${tokenHash}, ${userId}, NOW() + INTERVAL '7 days')
   `;
   return { token, cookie: buildCookieHeader(token, maxAgeSeconds) };
@@ -73,8 +73,8 @@ async function getSessionUser(req) {
   const tokenHash = hashToken(token);
   const rows = await sql`
     SELECT u.id, u.username, u.display_name, u.role, u.status
-    FROM sessions s
-    JOIN users u ON u.id = s.user_id
+    FROM lab_sessions s
+    JOIN lab_users u ON u.id = s.user_id
     WHERE s.token_hash = ${tokenHash}
       AND s.expires_at > NOW()
     LIMIT 1
@@ -97,7 +97,7 @@ async function deleteSession(req) {
   if (token) {
     await ensureSchema();
     const sql = getSql();
-    await sql`DELETE FROM sessions WHERE token_hash = ${hashToken(token)}`;
+    await sql`DELETE FROM lab_sessions WHERE token_hash = ${hashToken(token)}`;
   }
   return buildCookieHeader('', 0);
 }

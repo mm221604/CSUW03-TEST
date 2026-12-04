@@ -25,19 +25,19 @@ module.exports = async function handler(req, res) {
     await ensureSchema();
     const sql = getSql();
 
-    const existing = await sql`SELECT id FROM users WHERE username = ${username} LIMIT 1`;
+    const existing = await sql`SELECT id FROM lab_users WHERE username = ${username} LIMIT 1`;
     if (existing.length > 0) {
       return sendJson(res, 409, { error: '此帳號已被註冊，請更換其他帳號' });
     }
 
-    const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM users`;
+    const countRows = await sql`SELECT COUNT(*)::int AS cnt FROM lab_users`;
     const isFirstUser = countRows[0].cnt === 0;
     const role = isFirstUser ? 'admin' : 'member';
     const status = isFirstUser ? 'active' : 'pending';
     const passwordHash = hashPassword(password);
 
     const inserted = await sql`
-      INSERT INTO users (username, display_name, password_hash, role, status)
+      INSERT INTO lab_users (username, display_name, password_hash, role, status)
       VALUES (${username}, ${displayName}, ${passwordHash}, ${role}, ${status})
       RETURNING id, username, display_name, role, status
     `;
