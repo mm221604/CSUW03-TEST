@@ -61,6 +61,7 @@ async function initAuthGuard() {
     if (res.status === 404 && isLocalhost) {
       document.documentElement.style.visibility = 'visible';
       window.__CURRENT_USER__ = null;
+      import('./assistant.js').catch(err => console.error('Assistant load error:', err));
       return null;
     }
 
@@ -85,6 +86,7 @@ async function initAuthGuard() {
     }
 
     window.dispatchEvent(new CustomEvent('lab-auth-ready', { detail: data.user }));
+    import('./assistant.js').catch(err => console.error('Assistant load error:', err));
     return data.user;
   } catch (err) {
     console.error('Auth guard error:', err);
